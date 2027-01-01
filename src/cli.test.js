@@ -12,19 +12,19 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, expect, it } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 
 const exec = promisify(execFile)
 const cli = path.join(import.meta.dirname, 'index.js')
 const options = { env: { ...process.env, NODE_ENV: 'production' } }
-let tempDir
 
-afterEach(async () => {
-  if (tempDir) {
-    await rm(tempDir, { recursive: true, force: true })
-    tempDir = undefined
-  }
-})
+const createTempDir = async () => {
+  const tempDir = await mkdtemp(
+    path.join(os.tmpdir(), 'gphotos-takeout-repair-'),
+  )
+  onTestFinished(() => rm(tempDir, { recursive: true, force: true }))
+  return tempDir
+}
 
 it('shows CLI help', async () => {
   const { stdout } = await exec(process.execPath, [cli, '--help'], options)
@@ -41,7 +41,7 @@ it('rejects missing required CLI arguments', async () => {
 })
 
 it('exits unsuccessfully when an output symlink would redirect a write', async () => {
-  tempDir = await mkdtemp(path.join(os.tmpdir(), 'gphotos-takeout-repair-'))
+  const tempDir = await createTempDir()
   const src = path.join(tempDir, 'source')
   const dest = path.join(tempDir, 'output')
   const outside = path.join(tempDir, 'outside.jpg')
@@ -71,7 +71,7 @@ it('exits unsuccessfully when an output symlink would redirect a write', async (
 })
 
 it('copies a nested album through the CLI with edited content and metadata timestamps', async () => {
-  tempDir = await mkdtemp(path.join(os.tmpdir(), 'gphotos-takeout-repair-'))
+  const tempDir = await createTempDir()
   const src = path.join(tempDir, 'takeout export')
   const album = path.join(src, 'My album')
   const dest = path.join(tempDir, 'photo library')
@@ -101,7 +101,7 @@ it('copies a nested album through the CLI with edited content and metadata times
   expect(stdout).toContain('Done!')
 
   const outputAlbum = path.join(dest, 'My album')
-  expect((await readdir(outputAlbum)).sort()).toEqual([
+  expect((await readdir(outputAlbum)).sort()).toStrictEqual([
     'photo.jpg',
     'video.mp4',
   ])

@@ -77,7 +77,7 @@ it.each([
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('Unsafe metadata title'),
     )
-    expect(await readdir(dest)).toEqual(['safe.jpg'])
+    expect(await readdir(dest)).toStrictEqual(['safe.jpg'])
     expect(await readFile(path.join(dest, 'safe.jpg'), 'utf8')).toBe(
       'source photo',
     )
@@ -97,7 +97,7 @@ it('rejects an absolute metadata title', async () => {
   expect(console.warn).toHaveBeenCalledWith(
     expect.stringContaining('Unsafe metadata title'),
   )
-  expect(await readdir(dest)).toEqual([])
+  expect(await readdir(dest)).toStrictEqual([])
   expect(await readFile(outside, 'utf8')).toBe('keep this file')
 })
 
@@ -109,7 +109,7 @@ it('does not allow metadata to escape a nested album', async () => {
   expect(console.warn).toHaveBeenCalledWith(
     expect.stringContaining('Unsafe metadata title'),
   )
-  expect(await readdir(dest, { recursive: true })).toEqual(['album'])
+  expect(await readdir(dest, { recursive: true })).toStrictEqual(['album'])
 })
 
 it.each([false, true])(
@@ -141,7 +141,7 @@ it('rejects a destination album symlink before creating directories outside the 
 
   await expect(run({ src, dest })).rejects.toThrow('symbolic link')
 
-  expect(await readdir(outside)).toEqual(['sentinel'])
+  expect(await readdir(outside)).toStrictEqual(['sentinel'])
   expect(await readFile(path.join(outside, 'sentinel'), 'utf8')).toBe(
     'keep this file',
   )
@@ -160,7 +160,7 @@ it('allows caller-selected relative paths and a symlink to the destination root'
   })
 
   expect(console.warn).not.toHaveBeenCalled()
-  expect(await readdir(dest)).toEqual([title])
+  expect(await readdir(dest)).toStrictEqual([title])
   expect(await readFile(path.join(dest, title), 'utf8')).toBe('source photo')
 })
 
@@ -177,7 +177,7 @@ it('does not copy source media symlinks or change their targets through timestam
   expect(console.warn).toHaveBeenCalledWith(
     expect.stringContaining('Skipping source symbolic link'),
   )
-  expect(await readdir(dest)).toEqual([])
+  expect(await readdir(dest)).toStrictEqual([])
   expect(await readFile(outside, 'utf8')).toBe('keep this file')
   expect(Math.floor((await stat(outside)).mtimeMs / 1000)).toBe(86400)
 })
@@ -195,5 +195,5 @@ it('does not follow source album symlinks or read symlinked metadata', async () 
   await run({ src, dest })
 
   expect(console.warn).toHaveBeenCalledTimes(2)
-  expect(await readdir(dest)).toEqual([])
+  expect(await readdir(dest)).toStrictEqual([])
 })

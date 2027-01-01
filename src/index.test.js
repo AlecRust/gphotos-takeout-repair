@@ -1,19 +1,16 @@
-import fs from 'node:fs'
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import run from './index.js'
 
-describe('Tests', () => {
-  let originalLog
-
+describe('repairing a Takeout export', () => {
   beforeEach(() => {
-    originalLog = console.log
-    console.log = vi.fn() // Hide console.log output
+    vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
   afterEach(() => {
-    console.log = originalLog // Restore console.log output
+    vi.restoreAllMocks()
   })
 
   it('copies file with timestamp from JSON', async () => {
@@ -335,46 +332,33 @@ describe('Tests', () => {
 })
 
 const runTest = async (inputFiles, outputFiles) => {
-  const tempDir = await fs.promises.mkdtemp(
+  const tempDir = await mkdtemp(
     path.join(os.tmpdir(), 'gphotos-takeout-repair-'),
   )
   const src = path.join(tempDir, 'src')
   const dest = path.join(tempDir, 'dest')
   try {
-    await fs.promises.mkdir(src)
+    await mkdir(src)
     for (const file of inputFiles) {
-      await fs.promises.writeFile(
+      await writeFile(
         path.join(src, file.name),
         file.content
           ? JSON.stringify(file.content)
-          : Buffer.alloc(Number(file.filesize || 0)),
+          : Buffer.alloc(file.filesize ?? 0),
       )
     }
 
     await run({ src, dest })
 
-    for (const expectedFile of outputFiles) {
-      const filePath = path.join(dest, expectedFile.name)
-
-      // Assert file exists
-      const destFiles = fs.readdirSync(dest)
-      expect(destFiles).toContain(expectedFile.name)
-
-      // Assert timestamp
-      if (expectedFile.timestamp) {
-        const stats = await fs.promises.stat(filePath)
-        expect(Math.floor(stats.mtimeMs / 1000)).toEqual(
-          Number(expectedFile.timestamp),
-        )
-      }
-
-      // Assert filesize
-      if (expectedFile.filesize) {
-        const stats = await fs.promises.stat(filePath)
-        expect(stats.size).toEqual(Number(expectedFile.filesize))
-      }
+    expect((await readdir(dest)).sort()).toStrictEqual(
+      outputFiles.map((file) => file.name).sort(),
+    )
+    for (const { name, timestamp, filesize = 0 } of outputFiles) {
+      const stats = await stat(path.join(dest, name))
+      expect(Math.floor(stats.mtimeMs / 1000)).toBe(timestamp)
+      expect(stats.size).toBe(filesize)
     }
   } finally {
-    await fs.promises.rm(tempDir, { recursive: true, force: true })
+    await rm(tempDir, { recursive: true, force: true })
   }
 }
